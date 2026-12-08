@@ -1,5 +1,6 @@
 garmin_tokens/
 service.yaml
+dashboard-service.yaml
 .env
 .env.local
 .neon

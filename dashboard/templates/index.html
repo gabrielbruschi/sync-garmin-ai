@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Garmin High-Altitude Coach — Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-800 pb-4">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Garmin High-Altitude Coach</h1>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
+            Objetivo: Alta Montanha &gt; 6.000m
+          </span>
+        </div>
+        <p id="syncMeta" class="text-xs text-slate-400">Carregando sincronização...</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          id="openWebUIBtn"
+          href="{{ open_webui_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition"
+        >
+          Abrir Open WebUI
+        </a>
+        <form method="post" action="/logout">
+          <button
+            type="submit"
+            class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
+          >
+            Sair
+          </button>
+        </form>
+      </div>
+    </header>
+
+    <!-- Filters -->
+    <section class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-1.5" id="periodFilters">
+        <span class="text-xs text-slate-400 mr-1">Período:</span>
+        <button data-period="7d" class="filter-period px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer">7d</button>
+        <button data-period="30d" class="filter-period px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer">30d</button>
+        <button data-period="90d" class="filter-period px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500 text-slate-950 font-semibold cursor-pointer">90d</button>
+        <button data-period="1y" class="filter-period px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer">1 Ano</button>
+        <button data-period="all" class="filter-period px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer">Tudo</button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5" id="groupFilters">
+        <span class="text-xs text-slate-400 mr-1">Modalidade:</span>
+        <button data-group="all" class="filter-group px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-slate-950 font-semibold cursor-pointer">Todos</button>
+        <button data-group="asfalto" class="filter-group px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer">Corrida Asfalto</button>
+        <button data-group="trail_montanha" class="filter-group px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer">Trail &amp; Montanha</button>
+        <button data-group="forca_escalada" class="filter-group px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer">Força &amp; Escalada</button>
+      </div>
+    </section>
+
+    <!-- AI Coach Shortcuts -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <button onclick="openCoachShortcut('prontidao')" class="text-left p-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-500/50 transition cursor-pointer">
+        <div class="text-xs font-semibold text-emerald-400">Coach IA • Prontidão Hoje</div>
+        <div class="text-xs text-slate-400 mt-1">Cruza HRV, sono e Body Battery com o próximo treino prescrito.</div>
+      </button>
+      <button onclick="openCoachShortcut('planilha')" class="text-left p-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-sky-500/50 transition cursor-pointer">
+        <div class="text-xs font-semibold text-sky-400">Coach IA • Planejado vs. Realizado</div>
+        <div class="text-xs text-slate-400 mt-1">Audita aderência à planilha do Treinus nos últimos 15 dias.</div>
+      </button>
+      <button onclick="openCoachShortcut('montanha')" class="text-left p-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-amber-500/50 transition cursor-pointer">
+        <div class="text-xs font-semibold text-amber-400">Coach IA • Checklist &gt; 6.000m</div>
+        <div class="text-xs text-slate-400 mt-1">Avalia progressão de D+, base aeróbica e força para alta montanha.</div>
+      </button>
+      <button onclick="openCoachShortcut('acwr')" class="text-left p-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-rose-500/50 transition cursor-pointer">
+        <div class="text-xs font-semibold text-rose-400">Coach IA • Carga &amp; Fadiga (ACWR)</div>
+        <div class="text-xs text-slate-400 mt-1">Analisa carga aguda vs. crônica e tendência de HRV/FC repouso.</div>
+      </button>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
+        <div class="text-xs text-slate-400">Ganho Vertical (D+)</div>
+        <div id="kpiElev" class="text-2xl font-bold text-emerald-400">--</div>
+        <div id="kpiElevSub" class="text-xs text-slate-400">--</div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
+        <div class="text-xs text-slate-400">Volume Aeróbico</div>
+        <div id="kpiVol" class="text-2xl font-bold text-sky-400">--</div>
+        <div id="kpiVolSub" class="text-xs text-slate-400">--</div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
+        <div class="text-xs text-slate-400">Força &amp; Escalada</div>
+        <div id="kpiForca" class="text-2xl font-bold text-amber-400">--</div>
+        <div id="kpiForcaSub" class="text-xs text-slate-400">--</div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
+        <div class="text-xs text-slate-400">Prontidão Hoje</div>
+        <div id="kpiProntidao" class="text-2xl font-bold text-purple-400">--</div>
+        <div id="kpiProntidaoSub" class="text-xs text-slate-400">--</div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
+        <div class="text-xs text-slate-400">Aderência Planilha (15d)</div>
+        <div id="kpiPlanilha" class="text-2xl font-bold text-teal-400">--</div>
+        <div id="kpiAcwrSub" class="text-xs text-slate-400">--</div>
+      </div>
+    </section>
+
+    <!-- Charts Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-800">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold">Volume Semanal (km) &amp; Ganho Vertical (D+ m)</h2>
+          <span class="text-[11px] text-slate-400">Asfalto vs. Trail/Montanha</span>
+        </div>
+        <div class="h-64"><canvas id="chartWeekly"></canvas></div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-800">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold" id="chartLoadTitle">Carga Semanal de Treino</h2>
+          <div class="flex gap-1">
+            <button id="tabLoad" onclick="setLoadTab('load')" class="px-2.5 py-1 rounded text-[11px] font-medium bg-sky-500 text-slate-950 cursor-pointer">Carga</button>
+            <button id="tabEff" onclick="setLoadTab('eff')" class="px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800 text-slate-300 cursor-pointer">Pace × FC</button>
+          </div>
+        </div>
+        <div class="h-64"><canvas id="chartLoadEff"></canvas></div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-800">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold">Saúde &amp; Recuperação (15 dias)</h2>
+          <span class="text-[11px] text-slate-400">HRV, FC Repouso &amp; Sono</span>
+        </div>
+        <div class="h-64"><canvas id="chartHealth"></canvas></div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-800">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold">Equilíbrio de Base &gt; 6.000m</h2>
+          <span id="longoesBadge" class="text-[11px] text-amber-300">Longões: --</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+          <div class="h-56"><canvas id="chartBalance"></canvas></div>
+          <div id="longoesList" class="space-y-1.5 text-xs text-slate-300 max-h-56 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Planilha Prescrita (Treinus) -->
+    <section class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold">Planilha Prescrita (Treinus / Garmin Calendar)</h2>
+          <p class="text-xs text-slate-400">Janela de -15 dias a +14 dias cruzada com atividades realizadas</p>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">Data</th>
+              <th class="py-2 pr-3">Treino Prescrito</th>
+              <th class="py-2 pr-3">Meta</th>
+              <th class="py-2 pr-3">Status</th>
+              <th class="py-2 pr-3">Realizado</th>
+              <th class="py-2 text-right">Análise</th>
+            </tr>
+          </thead>
+          <tbody id="planilhaBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Atividades Recentes -->
+    <section class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold">Atividades Recentes</h2>
+          <p class="text-xs text-slate-400">Últimas 40 sessões conforme filtro selecionado</p>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">Data</th>
+              <th class="py-2 pr-3">Atividade</th>
+              <th class="py-2 pr-3">Tipo</th>
+              <th class="py-2 pr-3">Dist.</th>
+              <th class="py-2 pr-3">D+</th>
+              <th class="py-2 pr-3">Duração</th>
+              <th class="py-2 pr-3">Pace</th>
+              <th class="py-2 pr-3">FC Méd.</th>
+              <th class="py-2 pr-3">Carga</th>
+              <th class="py-2 text-right">Análise</th>
+            </tr>
+          </thead>
+          <tbody id="atividadesBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script id="appConfig" type="application/json">
+    {{ {"open_webui_url": open_webui_url, "open_webui_model": open_webui_model} | tojson }}
+  </script>
+
+  <script>
+    const CONFIG = JSON.parse(document.getElementById("appConfig").textContent);
+    let currentPeriod = "90d";
+    let currentGroup = "all";
+    let currentLoadTab = "load";
+    let lastData = null;
+
+    const charts = {
+      weekly: null,
+      loadEff: null,
+      health: null,
+      balance: null,
+    };
+
+    Chart.defaults.color = "#94a3b8";
+    Chart.defaults.borderColor = "rgba(148, 163, 184, 0.12)";
+
+    function formatPace(paceDec) {
+      if (paceDec === null || paceDec === undefined) return "--";
+      const mins = Math.floor(paceDec);
+      const secs = Math.round((paceDec - mins) * 60);
+      if (secs === 60) return `${mins + 1}:00/km`;
+      return `${mins}:${String(secs).padStart(2, "0")}/km`;
+    }
+
+    function openDeepLink(promptText) {
+      const url = `${CONFIG.open_webui_url}/?q=${encodeURIComponent(promptText)}&models=${encodeURIComponent(CONFIG.open_webui_model)}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+
+    function openCoachShortcut(kind) {
+      const prompts = {
+        prontidao: "Analise minha prontidão de hoje usando obter_saude_15_dias (HRV, sono, FC de repouso e Body Battery) e cruze com o próximo treino prescrito via obter_planilha_treinos. Devo manter a intensidade ou ajustar?",
+        planilha: "Compare meus treinos prescritos (obter_planilha_treinos) com as atividades realizadas nos últimos 15 dias na tabela atividades. Mostre aderência, diferenças de volume/intensidade e recomendações.",
+        montanha: `Avalie minha preparação para alta montanha acima de 6.000m considerando os últimos ${currentPeriod}: progressão de ganho vertical (D+), volume em trail/montanha vs asfalto, longões e consistência de fortalecimento via consultar_historico_sql.`,
+        acwr: "Calcule minha carga aguda (7 dias) versus carga crônica (média semanal de 28 dias) na tabela atividades e cruze com a tendência de HRV e FC de repouso (obter_saude_15_dias) para avaliar risco de fadiga ou overtraining."
+      };
+      openDeepLink(prompts[kind] || prompts.prontidao);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function renderKPIs(data) {
+      const k = data.kpis;
+      document.getElementById("syncMeta").textContent =
+        `Última atividade: ${data.meta.last_activity_date || "--"} • Última saúde: ${data.meta.last_health_date || "--"}`;
+
+      document.getElementById("kpiElev").textContent = `${Number(k.elevacao_total_m).toLocaleString("pt-BR")} m`;
+      document.getElementById("kpiElevSub").textContent =
+        `${k.elevacao_por_hora} m D+/h • ${k.meta_6000_pct}% de 6.000m`;
+
+      document.getElementById("kpiVol").textContent = `${k.distancia_total_km} km`;
+      document.getElementById("kpiVolSub").textContent =
+        `${k.horas_totais}h • Asfalto ${k.km_asfalto}km | Trail ${k.km_trail_montanha}km`;
+
+      document.getElementById("kpiForca").textContent = `${k.sessoes_forca} sessões`;
+      document.getElementById("kpiForcaSub").textContent =
+        `${k.sessoes_forca_por_semana}/sem • ${k.horas_forca_escalada}h acumuladas`;
+
+      const p = k.prontidao || {};
+      document.getElementById("kpiProntidao").textContent =
+        p.hrv_media ? `HRV ${p.hrv_media} (${p.hrv_status || "--"})` : "Sem dados";
+      document.getElementById("kpiProntidaoSub").textContent =
+        `Sono ${p.sono_horas ?? "--"}h (score ${p.sono_score ?? "--"}) • FCR ${p.fc_repouso ?? "--"} • BB ${p.body_battery_max ?? "--"}`;
+
+      const pl = k.aderencia_planilha || {};
+      document.getElementById("kpiPlanilha").textContent =
+        pl.pct !== null && pl.pct !== undefined ? `${pl.pct}% (${pl.cumpridos}/${pl.total})` : "--";
+      const acwr = k.acwr || {};
+      document.getElementById("kpiAcwrSub").textContent =
+        `ACWR: ${acwr.ratio ?? "--"} (7d ${acwr.acute_7d} / 28d ${acwr.chronic_weekly_avg})`;
+    }
+
+    function renderCharts(data) {
+      const c = data.charts;
+
+      // 1. Weekly volume + D+
+      if (charts.weekly) charts.weekly.destroy();
+      charts.weekly = new Chart(document.getElementById("chartWeekly"), {
+        data: {
+          labels: c.weekly_volume.map((w) => w.week),
+          datasets: [
+            {
+              type: "bar",
+              label: "Asfalto (km)",
+              data: c.weekly_volume.map((w) => w.km_asfalto),
+              backgroundColor: "rgba(56, 189, 248, 0.75)",
+              stack: "km",
+              yAxisID: "y",
+            },
+            {
+              type: "bar",
+              label: "Trail & Montanha (km)",
+              data: c.weekly_volume.map((w) => w.km_trail_montanha),
+              backgroundColor: "rgba(16, 185, 129, 0.8)",
+              stack: "km",
+              yAxisID: "y",
+            },
+            {
+              type: "line",
+              label: "Ganho Vertical D+ (m)",
+              data: c.weekly_volume.map((w) => w.elevacao_m),
+              borderColor: "#f59e0b",
+              backgroundColor: "#f59e0b",
+              tension: 0.25,
+              yAxisID: "y1",
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { stacked: true, title: { display: true, text: "km" } },
+            y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "D+ (m)" } },
+          },
+        },
+      });
+
+      // 2. Load or Aerobic Efficiency
+      renderLoadOrEffChart();
+
+      // 3. Health 15d
+      if (charts.health) charts.health.destroy();
+      charts.health = new Chart(document.getElementById("chartHealth"), {
+        data: {
+          labels: c.health_15d.map((h) => h.data.slice(5)),
+          datasets: [
+            {
+              type: "bar",
+              label: "Sono (h)",
+              data: c.health_15d.map((h) => h.sono_horas),
+              backgroundColor: "rgba(139, 92, 246, 0.45)",
+              yAxisID: "y1",
+            },
+            {
+              type: "line",
+              label: "HRV (ms)",
+              data: c.health_15d.map((h) => h.hrv_media),
+              borderColor: "#10b981",
+              backgroundColor: "#10b981",
+              tension: 0.25,
+              yAxisID: "y",
+            },
+            {
+              type: "line",
+              label: "FC Repouso (bpm)",
+              data: c.health_15d.map((h) => h.fc_repouso),
+              borderColor: "#f43f5e",
+              backgroundColor: "#f43f5e",
+              tension: 0.25,
+              yAxisID: "y",
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { title: { display: true, text: "HRV / FCR" } },
+            y1: { position: "right", min: 0, max: 12, grid: { drawOnChartArea: false }, title: { display: true, text: "Sono (h)" } },
+          },
+        },
+      });
+
+      // 4. Modality balance + Longoes
+      if (charts.balance) charts.balance.destroy();
+      const nonZero = c.modality_balance.filter((b) => b.horas > 0);
+      charts.balance = new Chart(document.getElementById("chartBalance"), {
+        type: "doughnut",
+        data: {
+          labels: nonZero.map((b) => `${b.label} (${b.horas}h)`),
+          datasets: [
+            {
+              data: nonZero.map((b) => b.horas),
+              backgroundColor: ["#38bdf8", "#10b981", "#f59e0b", "#64748b"],
+              borderWidth: 0,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } },
+        },
+      });
+
+      document.getElementById("longoesBadge").textContent = `Longões no período: ${c.longoes.count}`;
+      const longEl = document.getElementById("longoesList");
+      if (!c.longoes.items.length) {
+        longEl.innerHTML = `<div class="text-slate-500">Nenhum longão (>=15km, >=500m D+ ou >=90min) neste período.</div>`;
+      } else {
+        longEl.innerHTML = c.longoes.items
+          .map(
+            (l) => `
+            <div class="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
+              <div class="font-medium text-slate-200 truncate">${escapeHtml(l.nome)}</div>
+              <div class="text-[11px] text-slate-400">${l.data} • ${l.distancia_km} km • ${l.elevacao_m}m D+ • ${l.duracao_min} min</div>
+            </div>`
+          )
+          .join("");
+      }
+    }
+
+    function setLoadTab(tab) {
+      currentLoadTab = tab;
+      document.getElementById("tabLoad").className =
+        tab === "load"
+          ? "px-2.5 py-1 rounded text-[11px] font-medium bg-sky-500 text-slate-950 cursor-pointer"
+          : "px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800 text-slate-300 cursor-pointer";
+      document.getElementById("tabEff").className =
+        tab === "eff"
+          ? "px-2.5 py-1 rounded text-[11px] font-medium bg-sky-500 text-slate-950 cursor-pointer"
+          : "px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800 text-slate-300 cursor-pointer";
+      document.getElementById("chartLoadTitle").textContent =
+        tab === "load" ? "Carga Semanal de Treino" : "Eficiência Aeróbica (Pace × FC Média)";
+      if (lastData) renderLoadOrEffChart();
+    }
+
+    function renderLoadOrEffChart() {
+      if (charts.loadEff) charts.loadEff.destroy();
+      const c = lastData.charts;
+      if (currentLoadTab === "load") {
+        charts.loadEff = new Chart(document.getElementById("chartLoadEff"), {
+          type: "bar",
+          data: {
+            labels: c.weekly_volume.map((w) => w.week),
+            datasets: [
+              {
+                label: "Carga de Treino Semanal",
+                data: c.weekly_volume.map((w) => w.carga_treino),
+                backgroundColor: "rgba(244, 63, 94, 0.7)",
+              },
+            ],
+          },
+          options: { responsive: true, maintainAspectRatio: false },
+        });
+      } else {
+        const eff = c.aerobic_efficiency;
+        charts.loadEff = new Chart(document.getElementById("chartLoadEff"), {
+          data: {
+            labels: eff.map((e) => e.data.slice(5)),
+            datasets: [
+              {
+                type: "line",
+                label: "Pace (min/km)",
+                data: eff.map((e) => e.pace_min_km),
+                borderColor: "#38bdf8",
+                tension: 0.25,
+                yAxisID: "y",
+              },
+              {
+                type: "line",
+                label: "FC Média (bpm)",
+                data: eff.map((e) => e.fc_media),
+                borderColor: "#f43f5e",
+                tension: 0.25,
+                yAxisID: "y1",
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { reverse: true, title: { display: true, text: "Pace (min/km)" } },
+              y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "FC (bpm)" } },
+            },
+          },
+        });
+      }
+    }
+
+    function renderTables(data) {
+      const pBody = document.getElementById("planilhaBody");
+      if (!data.planilha.length) {
+        pBody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-slate-500">Nenhum treino prescrito encontrado na janela atual.</td></tr>`;
+      } else {
+        const badgeClass = {
+          realizado: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+          agendado: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+          pendente: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+        };
+        pBody.innerHTML = data.planilha
+          .map((item) => {
+            const metaParts = [];
+            if (item.distancia_estimada_km) metaParts.push(`${item.distancia_estimada_km} km`);
+            if (item.duracao_estimada_min) metaParts.push(`${item.duracao_estimada_min} min`);
+            const prompt = `Analise o treino prescrito "${item.titulo || item.esporte}" agendado para ${item.data_agendada} (${metaParts.join(", ") || "sem meta numérica"}) com descrição: "${item.descricao || "N/A"}". Compare com o realizado na tabela atividades e com minha saúde recente via obter_saude_15_dias.`;
+            return `
+              <tr class="hover:bg-slate-800/40">
+                <td class="py-2 pr-3 whitespace-nowrap text-slate-300">${escapeHtml(item.data_agendada)}</td>
+                <td class="py-2 pr-3 font-medium text-slate-100">${escapeHtml(item.titulo || item.esporte)}</td>
+                <td class="py-2 pr-3 whitespace-nowrap text-slate-300">${escapeHtml(metaParts.join(" • ") || "--")}</td>
+                <td class="py-2 pr-3 whitespace-nowrap">
+                  <span class="px-2 py-0.5 rounded-full border text-[11px] ${badgeClass[item.status] || ""}">${escapeHtml(item.status)}</span>
+                </td>
+                <td class="py-2 pr-3 text-slate-400">${escapeHtml(item.realizado_resumo || "--")}</td>
+                <td class="py-2 text-right">
+                  <button data-prompt="${escapeHtml(prompt)}" onclick="openDeepLink(this.dataset.prompt)" class="px-2.5 py-1 rounded bg-sky-500/15 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 text-[11px] font-medium cursor-pointer">Coach IA</button>
+                </td>
+              </tr>`;
+          })
+          .join("");
+      }
+
+      const aBody = document.getElementById("atividadesBody");
+      if (!data.atividades_recentes.length) {
+        aBody.innerHTML = `<tr><td colspan="10" class="py-4 text-center text-slate-500">Nenhuma atividade encontrada para os filtros atuais.</td></tr>`;
+      } else {
+        aBody.innerHTML = data.atividades_recentes
+          .map((act) => {
+            const dStr = (act.data_hora || "").slice(0, 10);
+            const paceStr = formatPace(act.pace_min_km);
+            const prompt = `Analise minha atividade "${act.nome || act.tipo}" do dia ${dStr} (${act.tipo}, ${act.distancia_km ?? 0} km, ${act.elevacao_m ?? 0} m D+, ${act.duracao_min ?? 0} min, pace ${paceStr}, FC média ${act.fc_media ?? "--"}, carga ${act.carga_treino ?? "--"}). Compare com treinos similares no histórico (consultar_historico_sql) e com minha saúde/planilha.`;
+            return `
+              <tr class="hover:bg-slate-800/40">
+                <td class="py-2 pr-3 whitespace-nowrap text-slate-300">${escapeHtml(dStr)}</td>
+                <td class="py-2 pr-3 font-medium text-slate-100">${escapeHtml(act.nome || act.tipo)}</td>
+                <td class="py-2 pr-3 whitespace-nowrap text-slate-400">${escapeHtml(act.tipo)}</td>
+                <td class="py-2 pr-3 whitespace-nowrap">${act.distancia_km ?? 0} km</td>
+                <td class="py-2 pr-3 whitespace-nowrap text-emerald-400">${Math.round(act.elevacao_m ?? 0)} m</td>
+                <td class="py-2 pr-3 whitespace-nowrap">${Math.round(act.duracao_min ?? 0)} min</td>
+                <td class="py-2 pr-3 whitespace-nowrap">${paceStr}</td>
+                <td class="py-2 pr-3 whitespace-nowrap">${act.fc_media ? Math.round(act.fc_media) : "--"}</td>
+                <td class="py-2 pr-3 whitespace-nowrap">${act.carga_treino ? Math.round(act.carga_treino) : "--"}</td>
+                <td class="py-2 text-right">
+                  <button data-prompt="${escapeHtml(prompt)}" onclick="openDeepLink(this.dataset.prompt)" class="px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium cursor-pointer">IA</button>
+                </td>
+              </tr>`;
+          })
+          .join("");
+      }
+    }
+
+    async function loadDashboard() {
+      const resp = await fetch(`/api/dashboard?period=${encodeURIComponent(currentPeriod)}&group=${encodeURIComponent(currentGroup)}`);
+      if (resp.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+      if (!resp.ok) {
+        document.getElementById("syncMeta").textContent = "Erro ao carregar dados do banco.";
+        return;
+      }
+      const data = await resp.json();
+      lastData = data;
+      renderKPIs(data);
+      renderCharts(data);
+      renderTables(data);
+    }
+
+    document.querySelectorAll(".filter-period").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentPeriod = btn.dataset.period;
+        document.querySelectorAll(".filter-period").forEach((b) => {
+          b.className = b.dataset.period === currentPeriod
+            ? "filter-period px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 cursor-pointer"
+            : "filter-period px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer";
+        });
+        loadDashboard();
+      });
+    });
+
+    document.querySelectorAll(".filter-group").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentGroup = btn.dataset.group;
+        document.querySelectorAll(".filter-group").forEach((b) => {
+          b.className = b.dataset.group === currentGroup
+            ? "filter-group px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 cursor-pointer"
+            : "filter-group px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer";
+        });
+        loadDashboard();
+      });
+    });
+
+    loadDashboard();
+  </script>
+</body>
+</html>
