@@ -1,0 +1,42 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: garmin-dashboard
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      serviceAccountName: garmin-sa@${PROJECT_ID}.iam.gserviceaccount.com
+      containers:
+        - name: garmin-dashboard
+          image: ${REGION}-docker.pkg.dev/${PROJECT_ID}/garmin/garmin-dashboard:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: GARMIN_DB_PATH
+              value: "/data/garmin.db"
+            - name: OPEN_WEBUI_URL
+              value: "https://garmin-ai-coach-1021218132136.southamerica-east1.run.app"
+            - name: OPEN_WEBUI_MODEL
+              value: "31-gemini-garmin"
+            - name: DASHBOARD_PASSWORD
+              value: "${DASHBOARD_PASSWORD}"
+            - name: DASHBOARD_SECRET_KEY
+              value: "${DASHBOARD_SECRET_KEY}"
+          volumeMounts:
+            - name: garmin-data
+              mountPath: /data
+          resources:
+            limits:
+              memory: 512Mi
+              cpu: "1"
+
+      volumes:
+        - name: garmin-data
+          csi:
+            driver: gcsfuse.run.googleapis.com
+            readOnly: true
+            volumeAttributes:
+              bucketName: ${BUCKET}

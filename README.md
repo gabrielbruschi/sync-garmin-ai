@@ -194,11 +194,28 @@ O Open WebUI usa PostgreSQL para armazenar histórico de conversas, usuários e 
 
 ---
 
+## 7. Dashboard Web (`dashboard/` — `garmin-dashboard`)
+
+Painel web em **FastAPI + Tailwind CSS + Chart.js** focado em longa distância (asfalto e trail), fortalecimento/escalada e preparação para alta montanha (> 6.000m), com atalhos deep-link (`?q=...&models=31-gemini-garmin`) para o Open WebUI.
+
+1. Defina `DASHBOARD_PASSWORD` e `DASHBOARD_SECRET_KEY` no seu `.env` local (nunca versione esses valores).
+2. Compile a imagem e publique o serviço `garmin-dashboard` no Cloud Run:
+   ```bash
+   gcloud builds submit ./dashboard --tag "$REGION-docker.pkg.dev/$PROJECT_ID/garmin/garmin-dashboard:latest"
+   # Renderize dashboard-service.yaml a partir de dashboard-service.yaml.template e aplique:
+   gcloud run services replace dashboard-service.yaml --region="$REGION"
+   gcloud run services add-iam-policy-binding garmin-dashboard \
+     --region="$REGION" --member="allUsers" --role="roles/run.invoker"
+   ```
+   *(O acesso à interface é protegido por login com senha e cookie `HttpOnly` assinado via HMAC-SHA256.)*
+
+---
+
 ## Segurança
 
 Nunca comite os seguintes arquivos/diretórios (todos já estão listados no `.gitignore`):
 - `.env` e `.env.local`
 - `.neon`
 - `garmin_tokens/`
-- `service.yaml`
+- `service.yaml` e `dashboard-service.yaml`
 - `*.db`
