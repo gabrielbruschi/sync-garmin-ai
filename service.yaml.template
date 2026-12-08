@@ -1,0 +1,49 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: garmin-ai-coach
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      serviceAccountName: garmin-sa@${PROJECT_ID}.iam.gserviceaccount.com
+      containers:
+        - name: open-webui
+          image: ${REGION}-docker.pkg.dev/${PROJECT_ID}/garmin/open-webui:main
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATABASE_URL
+              value: "${DATABASE_URL}"
+            - name: OPENAI_API_BASE_URL
+              value: "http://127.0.0.1:8000/openai"
+            - name: OPENAI_API_KEY
+              value: "${GEMINI_API_KEY}"
+            - name: WEBUI_SECRET_KEY
+              value: "${WEBUI_SECRET_KEY}"
+            - name: ENABLE_SIGNUP
+              value: "${ENABLE_SIGNUP}"
+          resources:
+            limits:
+              memory: 2Gi
+              cpu: "2"
+
+        - name: garmin-mcp
+          image: ${REGION}-docker.pkg.dev/${PROJECT_ID}/garmin/garmin-mcp:latest
+          volumeMounts:
+            - name: garmin-data
+              mountPath: /data
+          resources:
+            limits:
+              memory: 512Mi
+              cpu: "1"
+
+      volumes:
+        - name: garmin-data
+          csi:
+            driver: gcsfuse.run.googleapis.com
+            readOnly: true
+            volumeAttributes:
+              bucketName: ${BUCKET}

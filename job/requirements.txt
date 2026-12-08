@@ -1,0 +1,2 @@
+garminconnect>=0.2.25
+google-cloud-storage>=2.18.0
